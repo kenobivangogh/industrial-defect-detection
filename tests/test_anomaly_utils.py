@@ -106,3 +106,45 @@ def test_onnx_runtime_benchmark_rejects_empty_images():
     from defect_detection.anomaly.runtime_benchmark import benchmark_session
     with pytest.raises(ValueError):
         benchmark_session(object(), [])
+
+
+def test_dataset_audit_validates_images_and_masks(tmp_path: Path):
+    import cv2
+
+    category = tmp_path / "metal_nut"
+    train = category / "train" / "good"
+    test_good = category / "test" / "good"
+    test_defect = category / "test" / "bent"
+    masks = category / "ground_truth" / "bent"
+    for folder in (train, test_good, test_defect, masks):
+        folder.mkdir(parents=True)
+    image = np.zeros((12, 14, 3), dtype=np.uint8)
+    cv2.imwrite(str(train / "train.png"), image)
+    cv2.imwrite(str(test_good / "good.png"), np.full((12, 14, 3), 1, dtype=np.uint8))
+    cv2.imwrite(str(test_defect / "defect.png"), np.full((12, 14, 3), 2, dtype=np.uint8))
+    cv2.imwrite(str(masks / "defect.png"), np.zeros((12, 14), dtype=np.uint8))
+
+    report = DatasetLayout(tmp_path, "metal_nut").audit()
+    assert report["valid"] is True
+    assert report["counts"]["test_defective"] == 1
+    assert report["integrity"]["missing_masks"] == []
+
+
+def test_dataset_audit_reports_missing_mask_and_corrupt_image(tmp_path: Path):
+    import cv2
+
+    category = tmp_path / "metal_nut"
+    train = category / "train" / "good"
+    test_good = category / "test" / "good"
+    test_defect = category / "test" / "scratch"
+    for folder in (train, test_good, test_defect):
+        folder.mkdir(parents=True)
+    image = np.zeros((8, 8, 3), dtype=np.uint8)
+    cv2.imwrite(str(train / "train.png"), image)
+    cv2.imwrite(str(test_good / "good.png"), image)
+    (test_defect / "broken.png").write_bytes(b"not an image")
+
+    report = DatasetLayout(tmp_path, "metal_nut").audit(check_hashes=False)
+    assert report["valid"] is False
+    assert len(report["integrity"]["unreadable_images"]) == 1
+    assert len(report["integrity"]["missing_masks"]) == 1

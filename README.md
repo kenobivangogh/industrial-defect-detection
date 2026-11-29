@@ -2,6 +2,14 @@
 
 A portfolio-grade industrial inspection project combining **classical computer vision** with an optional **deep-learning anomaly-detection pipeline**. The project preserves the original flange and bolt/nut coursework while adding reproducible PatchCore and EfficientAD experiments through Anomalib.
 
+## v0.6 capabilities
+
+### Dataset quality gate (new)
+- Deep audit of local MVTec category folders before training.
+- Image readability checks, defect-mask coverage and image/mask dimension validation.
+- Exact SHA-256 train/test duplicate detection to flag potential split leakage.
+- Machine-readable JSON audit report and non-zero exit status when integrity errors are found.
+
 ## v0.5 capabilities
 
 ### Classical inspection (retained)
@@ -57,11 +65,16 @@ datasets/MVTecAD/
     └── ground_truth/<defect_type>/
 ```
 
-4. Validate the layout:
+4. Run the structural check and the v0.6 integrity audit before training:
 
 ```bash
 PYTHONPATH=src python scripts/check_mvtec.py datasets/MVTecAD --category metal_nut
+PYTHONPATH=src python scripts/audit_mvtec.py datasets/MVTecAD \
+  --category metal_nut \
+  --output results/anomaly/metal_nut_dataset_audit.json
 ```
+
+The audit checks that defect images have matching masks, masks have the same dimensions as their source images, files are readable, and no byte-identical image appears in both the normal training split and test split. Exact duplicate checking can be skipped with `--skip-hashes` for a faster preliminary scan. Resolve all reported errors before training.
 
 ### Train and evaluate PatchCore
 
@@ -120,27 +133,28 @@ The original flange coursework images are separate from MVTec AD and are not suf
 
 ```text
 src/defect_detection/
-├── anomaly/        # MVTec layout checks and anomaly-map utilities
+├── anomaly/        # MVTec integrity audit and anomaly-map utilities
 ├── classical/      # flange inspection and bolt/nut matching
 ├── preprocessing/  # image filters
 └── reporting/      # JSON inspection reports
 scripts/
+├── audit_mvtec.py
 ├── benchmark_flange.py
 ├── check_mvtec.py
 ├── inspect_flange.py
 └── train_anomaly.py
 ```
 
-## v0.5 outputs and limitations
+## v0.6 outputs and limitations
 
-- v0.5 retains v0.4 exports of per-image anomaly maps, optional overlays, and ground-truth masks, and adds ONNX inference timing. The dashboard can browse these outputs after a local training run.
+- v0.6 adds a dataset integrity audit; v0.5 retains v0.4 exports of per-image anomaly maps, optional overlays, and ground-truth masks, and adds ONNX inference timing. The dashboard can browse these outputs after a local training run.
 - Image-level AUROC and pixel-level AUROC / precision / recall / F1 are calculated when the prediction batches include labels and masks. Pixel metrics require valid masks and matching map dimensions.
 - PatchCore and EfficientAD have not been pre-trained in this repository. Run both on the same category, split, and hardware before making a fair comparison.
 - The coursework flange images still need a larger, carefully labeled, part-specific dataset before a deep model can be validated for flange inspection.
 - The deep-learning and ONNX Runtime environments were not installed in the build environment; tests cover utility behavior with a fake inference session, not a completed model training or ONNX deployment run.
 - Production deployment additionally requires camera/lighting calibration, representative data, acceptance thresholds, latency testing, and monitoring.
 
-## v0.5 workflow
+## v0.6 workflow
 
 After training, inspect `results/anomaly/predictions/predictions.csv`, `anomaly_maps/`, `overlays/`, `ground_truth_masks/`, and `artifact_summary.json`. Launch the unified UI with `streamlit run app/dashboard.py` and point it at the prediction folder. Compare local model reports (same category only) with `python scripts/compare_runs.py results/anomaly/metal_nut_patchcore_metrics.json results/anomaly/metal_nut_efficientad_metrics.json`.
 
@@ -159,3 +173,8 @@ After training, inspect `results/anomaly/predictions/predictions.csv`, `anomaly_
 ## License
 
 Choose a license only after confirming the rights to the original coursework source code and bundled images. MVTec AD data is not included and remains subject to its own license.
+
+
+## v0.6 validation notes
+
+The dataset audit is a pre-training quality gate, not a model-quality evaluation. Exact SHA-256 matching catches byte-identical duplicates only; it does not detect resized, recompressed, or near-duplicate images. The audit was tested on synthetic fixtures in the development environment. A full MVTec category audit and PatchCore/EfficientAD training must be run locally against the separately downloaded dataset.
