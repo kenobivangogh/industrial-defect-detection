@@ -1,0 +1,2 @@
+# Optional deep-learning stack. Install in a separate virtual environment if desired.
+anomalib>=2.7,<2.8
