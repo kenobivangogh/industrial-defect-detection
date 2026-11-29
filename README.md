@@ -178,3 +178,31 @@ Choose a license only after confirming the rights to the original coursework sou
 ## v0.6 validation notes
 
 The dataset audit is a pre-training quality gate, not a model-quality evaluation. Exact SHA-256 matching catches byte-identical duplicates only; it does not detect resized, recompressed, or near-duplicate images. The audit was tested on synthetic fixtures in the development environment. A full MVTec category audit and PatchCore/EfficientAD training must be run locally against the separately downloaded dataset.
+
+## v0.7 — reproducible training gate
+
+The training command now performs the full MVTec category integrity audit before importing Anomalib or starting a model run. It checks readable images, defect-mask presence and dimensions, and (unless disabled) exact train/test SHA-256 duplicates. A failed audit stops training.
+
+```bash
+# Validate the local category and create audit + run manifest, without Anomalib
+PYTHONPATH=src python scripts/train_anomaly.py \
+  --data-root datasets/MVTecAD --category metal_nut \
+  --model patchcore --output results/anomaly/metal_nut_patchcore \
+  --validate-only
+
+# Train and evaluate PatchCore
+PYTHONPATH=src python scripts/train_anomaly.py \
+  --data-root datasets/MVTecAD --category metal_nut \
+  --model patchcore --accelerator auto --devices auto --seed 42 \
+  --output results/anomaly/metal_nut_patchcore
+
+# Train EfficientAD (batch size 1 is the conservative default)
+PYTHONPATH=src python scripts/train_anomaly.py \
+  --data-root datasets/MVTecAD --category metal_nut \
+  --model efficientad --epochs 200 --batch-size 1 --eval-batch-size 1 \
+  --output results/anomaly/metal_nut_efficientad
+```
+
+Each run writes `*_dataset_audit.json`, `run_manifest.json`, model metrics, discovered Lightning checkpoints, and exported prediction artifacts. The manifest records configuration and explicit `running`, `completed`, `validated`, or `failed` state; a failed/incomplete run is not represented as a successful experiment. `--skip-hashes` is available only when a faster preliminary audit is needed; it does not skip image/mask validation. For Anomalib 2.7, the runner follows the documented `MVTecAD` + `Engine.fit/test/predict` API. See the [Anomalib 2.7 Engine reference](https://anomalib.readthedocs.io/en/lib-v2.7.0/markdown/guides/reference/engine/index.html), [PatchCore reference](https://anomalib.readthedocs.io/en/lib-v2.7.0/markdown/guides/reference/models/image/patchcore.html), and [EfficientAD reference](https://anomalib.readthedocs.io/en/lib-v2.7.0/markdown/guides/reference/models/image/efficient_ad.html).
+
+**Validation boundary:** the v0.7 training workflow is covered by local tests using a tiny generated fixture. No MVTec category was available in the build environment, so no real PatchCore/EfficientAD training, benchmark score, or deployment claim is made here.
