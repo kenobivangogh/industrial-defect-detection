@@ -3,13 +3,14 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "industrial-defect-detection"
-version = "0.1.0"
-description = "Classical computer vision tools for industrial part inspection"
+version = "0.3.0"
+description = "Classical and deep-learning anomaly detection for industrial inspection"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "opencv-python>=4.8", "Pillow>=10"]
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
 app = ["streamlit>=1.35"]
+deep = ["anomalib>=2.7,<2.8"]
 [tool.setuptools.packages.find]
 where = ["src"]
 [tool.pytest.ini_options]

@@ -12,3 +12,9 @@ data/raw/*
 !data/raw/README.md
 models/*
 !models/README.md
+results/
+datasets/
+*.ckpt
+*.onnx
+*.pt
+*.pth

@@ -1,80 +1,135 @@
 # Industrial Defect Detection
 
-A Python computer-vision engineering project that evolves the supplied OpenCV coursework
-into reusable industrial inspection modules. The first release focuses on **classical
-geometric inspection** (flange hole counting and bolt/nut template matching). Deep-learning
-surface-defect detection is a planned experiment and is not claimed as implemented yet.
+A portfolio-grade industrial inspection project combining **classical computer vision** with an optional **deep-learning anomaly-detection pipeline**. The project preserves the original flange and bolt/nut coursework while adding reproducible PatchCore and EfficientAD experiments through Anomalib.
 
-## Current capabilities
+## v0.3 capabilities
 
-- Safe image loading and reusable denoising / CLAHE preprocessing.
-- Configurable flange hole detection with Hough Circle Transform; default radius limits are calibrated against the three bundled flange examples.
-- Multi-instance bolt/nut template matching with non-maximum suppression; default threshold is calibrated against the bundled 6-bolt / 8-nut image.
-- JSON inspection reports and an optional Streamlit flange demo.
-- Unit tests for input validation and edge cases.
+### Classical inspection (retained)
+- Flange hole counting with configurable Hough Circle Transform parameters.
+- Bolt/nut template matching with non-maximum suppression.
+- Input validation, JSON reports, and a Streamlit flange demo.
 
-## Quick start
+### Deep anomaly detection (new, optional)
+- MVTec AD category layout validation (normal-only training split + mixed test split).
+- PatchCore training and test evaluation.
+- EfficientAD training and test evaluation.
+- Export of local evaluation metrics to JSON.
+- Reusable anomaly-map normalization and heatmap overlay utilities.
+
+> The deep-learning pipeline is implemented as a reproducible experiment runner. A model is **not** claimed to be trained until you run it on a locally obtained dataset and retain the resulting metrics/checkpoint. No external benchmark scores are presented as this project's own results.
+
+## Quick start: classical CV
 
 ```bash
 python -m venv .venv
-# Linux/macOS
 source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -e ".[dev,app]"
 pytest
-```
-
-Run the bundled flange benchmark (3 small sample images):
-
-```bash
 PYTHONPATH=src python scripts/benchmark_flange.py
-```
-
-Run flange inspection:
-
-```bash
-python scripts/inspect_flange.py data/samples/flange_pass.png --expected-holes 8
-```
-
-Run the optional UI:
-
-```bash
 streamlit run app/dashboard.py
 ```
 
-## Project status
+## Deep-learning setup
 
-| Component | Status |
-|---|---|
-| Flange hole inspection | Bundled examples pass; thresholds still need calibration per camera / part |
-| Bolt and nut matching | Bundled sample returns 6 bolts / 8 nuts at the calibrated default threshold; sensitive to scale / rotation |
-| Deep anomaly detection | Planned; requires a suitable labeled or normal-only industrial dataset |
-| Defect localization / segmentation | Planned |
-| Production camera integration | Planned |
+Use a separate environment if you want to keep the classical CV installation lightweight. Install a PyTorch build suitable for your CPU/GPU first, then install the optional Anomalib integration:
 
-## Dataset and scientific limitations
+```bash
+pip install -e ".[deep,dev]"
+```
 
-The supplied coursework images are small examples, not a statistically representative
-industrial benchmark. Do not interpret PASS/FAIL as certified quality assurance. A production
-system needs camera calibration, controlled lighting, representative samples, validated
-acceptance criteria, and held-out evaluation. Large external datasets must be obtained under
-their own licenses; document provenance before use.
+### Dataset setup
 
-## Lineage from the original coursework
+1. Obtain MVTec AD from the [official MVTec dataset page](https://www.mvtec.com/research-teaching/datasets/mvtec-ad).
+2. Read and comply with the dataset's **CC BY-NC-SA 4.0** terms. In particular, the dataset is not licensed for commercial use.
+3. Extract it so that the selected category is directly below the dataset root:
+
+```text
+datasets/MVTecAD/
+└── metal_nut/
+    ├── train/good/
+    ├── test/good/
+    ├── test/<defect_type>/
+    └── ground_truth/<defect_type>/
+```
+
+4. Validate the layout:
+
+```bash
+PYTHONPATH=src python scripts/check_mvtec.py datasets/MVTecAD --category metal_nut
+```
+
+### Train and evaluate PatchCore
+
+```bash
+PYTHONPATH=src python scripts/train_anomaly.py \
+  --data-root datasets/MVTecAD \
+  --category metal_nut \
+  --model patchcore \
+  --output results/anomaly/patchcore
+```
+
+### Train and evaluate EfficientAD
+
+```bash
+PYTHONPATH=src python scripts/train_anomaly.py \
+  --data-root datasets/MVTecAD \
+  --category metal_nut \
+  --model efficientad \
+  --epochs 200 \
+  --batch-size 1 \
+  --output results/anomaly/efficientad
+```
+
+EfficientAD is more compute-intensive than the PatchCore one-pass memory-bank setup. Start with PatchCore to validate the environment and data path. Training duration depends on hardware.
+
+## Evaluation and interpretation
+
+Anomalib's test pipeline reports model metrics for the selected category. The experiment runner stores the returned metrics in a JSON report. When comparing methods, keep the same category, dataset version, image resolution, and evaluation split. Do not compare results from different categories as if they were a controlled model comparison.
+
+The included `overlay_anomaly_map` helper can blend a predicted anomaly map with an input BGR image for qualitative inspection. A heatmap is a localization aid, not proof that every highlighted pixel is defective.
+
+## Dataset and licensing notes
+
+MVTec AD contains more than 5,000 high-resolution images across 15 object/texture categories, with defect-free training images, test anomalies, and pixel-level annotations. The official license is CC BY-NC-SA 4.0 and explicitly excludes commercial use. Do not redistribute the dataset in this repository or include its images in project ZIPs. This portfolio project contains only the original coursework samples and code.
+
+The original flange coursework images are separate from MVTec AD and are not sufficient to train or validate a general-purpose deep anomaly detector. Do not mix their results with MVTec benchmark results.
+
+## Project structure
+
+```text
+src/defect_detection/
+├── anomaly/        # MVTec layout checks and anomaly-map utilities
+├── classical/      # flange inspection and bolt/nut matching
+├── preprocessing/  # image filters
+└── reporting/      # JSON inspection reports
+scripts/
+├── benchmark_flange.py
+├── check_mvtec.py
+├── inspect_flange.py
+└── train_anomaly.py
+```
+
+## Known limitations / next steps
+
+- v0.3 provides the training/evaluation integration, not a pre-trained model artifact.
+- PatchCore and EfficientAD should be benchmarked on the user's hardware and a locally licensed dataset.
+- The coursework flange images need a larger, carefully labeled, part-specific dataset before a deep model can be validated for flange inspection.
+- Next: persist per-image prediction maps, add image-level and pixel-level metric comparison, and build a unified UI for classical and deep models.
+- Production deployment additionally requires camera/lighting calibration, representative data, acceptance thresholds, latency testing, and monitoring.
+
+## Lineage
 
 - `legacy/flange.py`: original Hough-circle flange exercise.
 - `legacy/bolts_nuts.py`: original template-matching exercise.
-- Additional image-processing coursework can be migrated incrementally into
-  `src/defect_detection/preprocessing/` with tests.
 
-## Roadmap
+## References
 
-1. Expand calibration and benchmarking with more labeled images, lighting variation, and rotated / scaled fasteners.
-2. Add contour-based part geometry and image-quality checks.
-3. Add a documented industrial anomaly dataset and PatchCore / EfficientAD experiment.
-4. Report image-level and pixel-level metrics, plus qualitative anomaly maps.
-5. Add API, model tracking, Docker, and CI workflows after model interfaces stabilize.
+- Bergmann, P., Fauser, M., Sattlegger, D., & Steger, C. (2019). *MVTec AD—A comprehensive real-world dataset for unsupervised anomaly detection*. CVPR.
+- [MVTec AD official dataset and license](https://www.mvtec.com/research-teaching/datasets/mvtec-ad).
+- [Anomalib documentation: PatchCore](https://anomalib.readthedocs.io/en/stable/markdown/guides/reference/models/image/patchcore.html).
+- [Anomalib documentation: EfficientAD](https://anomalib.readthedocs.io/en/stable/markdown/guides/reference/models/image/efficient_ad.html).
 
 ## License
 
-Choose a license only after confirming the rights to the source code and all bundled images.
+Choose a license only after confirming the rights to the original coursework source code and bundled images. MVTec AD data is not included and remains subject to its own license.
