@@ -1,0 +1,30 @@
+{
+  "sample_count": 3,
+  "accuracy": 1.0,
+  "cases": [
+    {
+      "image": "flange_pass.png",
+      "expected_pass": true,
+      "predicted_pass": true,
+      "detected_holes": 8,
+      "expected_holes": 8,
+      "correct": true
+    },
+    {
+      "image": "flange_fail1.png",
+      "expected_pass": false,
+      "predicted_pass": false,
+      "detected_holes": 7,
+      "expected_holes": 8,
+      "correct": true
+    },
+    {
+      "image": "flange_fail2.png",
+      "expected_pass": false,
+      "predicted_pass": false,
+      "detected_holes": 7,
+      "expected_holes": 8,
+      "correct": true
+    }
+  ]
+}

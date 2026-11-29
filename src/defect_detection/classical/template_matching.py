@@ -27,7 +27,7 @@ def match_template(image: np.ndarray, template: np.ndarray, threshold: float = 0
 
 
 def inspect_fasteners(image_path: str, bolt_template_path: str, nut_template_path: str,
-                      threshold: float = 0.75) -> tuple[dict, np.ndarray]:
+                      threshold: float = 0.50) -> tuple[dict, np.ndarray]:
     image = read_image(image_path)
     bolt = cv2.imread(str(bolt_template_path), cv2.IMREAD_GRAYSCALE)
     nut = cv2.imread(str(nut_template_path), cv2.IMREAD_GRAYSCALE)

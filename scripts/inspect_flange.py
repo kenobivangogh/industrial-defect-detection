@@ -16,4 +16,5 @@ result, annotated = inspect_flange_file(a.image, expected_holes=a.expected_holes
 cv2.imwrite(a.output, annotated)
 save_report({"inspection": result.to_dict(), "source_image": a.image}, a.report)
 print(f"{'PASS' if result.passed else 'FAIL'}: {result.detected_holes}/{result.expected_holes} holes")
-print(f"Annotated image: {a.output}\nReport: {a.report}")
+print(f"Annotated image: {a.output}
+Report: {a.report}")

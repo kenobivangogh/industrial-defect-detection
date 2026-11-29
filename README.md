@@ -8,8 +8,8 @@ surface-defect detection is a planned experiment and is not claimed as implement
 ## Current capabilities
 
 - Safe image loading and reusable denoising / CLAHE preprocessing.
-- Configurable flange hole detection with Hough Circle Transform.
-- Multi-instance bolt/nut template matching with non-maximum suppression.
+- Configurable flange hole detection with Hough Circle Transform; default radius limits are calibrated against the three bundled flange examples.
+- Multi-instance bolt/nut template matching with non-maximum suppression; default threshold is calibrated against the bundled 6-bolt / 8-nut image.
 - JSON inspection reports and an optional Streamlit flange demo.
 - Unit tests for input validation and edge cases.
 
@@ -22,6 +22,12 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -e ".[dev,app]"
 pytest
+```
+
+Run the bundled flange benchmark (3 small sample images):
+
+```bash
+PYTHONPATH=src python scripts/benchmark_flange.py
 ```
 
 Run flange inspection:
@@ -40,8 +46,8 @@ streamlit run app/dashboard.py
 
 | Component | Status |
 |---|---|
-| Flange hole inspection | MVP implemented; thresholds need calibration per camera / part |
-| Bolt and nut matching | Reusable matching function implemented; classical template matching is sensitive to scale / rotation |
+| Flange hole inspection | Bundled examples pass; thresholds still need calibration per camera / part |
+| Bolt and nut matching | Bundled sample returns 6 bolts / 8 nuts at the calibrated default threshold; sensitive to scale / rotation |
 | Deep anomaly detection | Planned; requires a suitable labeled or normal-only industrial dataset |
 | Defect localization / segmentation | Planned |
 | Production camera integration | Planned |
@@ -63,7 +69,7 @@ their own licenses; document provenance before use.
 
 ## Roadmap
 
-1. Calibrate and benchmark the classical inspection modules.
+1. Expand calibration and benchmarking with more labeled images, lighting variation, and rotated / scaled fasteners.
 2. Add contour-based part geometry and image-quality checks.
 3. Add a documented industrial anomaly dataset and PatchCore / EfficientAD experiment.
 4. Report image-level and pixel-level metrics, plus qualitative anomaly maps.
