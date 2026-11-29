@@ -77,3 +77,32 @@ def test_prediction_artifact_export(tmp_path: Path):
     assert (tmp_path / "out" / "predictions.csv").is_file()
     assert (tmp_path / "out" / "anomaly_maps" / "00000.npy").is_file()
     assert (tmp_path / "out" / "ground_truth_masks" / "00000.png").is_file()
+
+
+def test_onnx_runtime_benchmark_with_fake_session(tmp_path: Path):
+    from defect_detection.anomaly.runtime_benchmark import benchmark_session
+
+    class Input:
+        name = "input"
+
+    class FakeSession:
+        def get_inputs(self):
+            return [Input()]
+
+        def run(self, _outputs, feed):
+            assert feed["input"].shape == (1, 3, 16, 16)
+            return [np.zeros((1, 1, 16, 16), dtype=np.float32)]
+
+    image_path = tmp_path / "sample.png"
+    import cv2
+    cv2.imwrite(str(image_path), np.zeros((20, 20, 3), dtype=np.uint8))
+    report = benchmark_session(FakeSession(), [image_path], (16, 16), warmup=1, repeats=2)
+    assert report["runs"] == 2
+    assert report["latency_ms_mean"] >= 0
+    assert report["throughput_fps_from_mean"] is not None
+
+
+def test_onnx_runtime_benchmark_rejects_empty_images():
+    from defect_detection.anomaly.runtime_benchmark import benchmark_session
+    with pytest.raises(ValueError):
+        benchmark_session(object(), [])

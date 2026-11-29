@@ -2,7 +2,7 @@
 
 A portfolio-grade industrial inspection project combining **classical computer vision** with an optional **deep-learning anomaly-detection pipeline**. The project preserves the original flange and bolt/nut coursework while adding reproducible PatchCore and EfficientAD experiments through Anomalib.
 
-## v0.4 capabilities
+## v0.5 capabilities
 
 ### Classical inspection (retained)
 - Flange hole counting with configurable Hough Circle Transform parameters.
@@ -17,6 +17,8 @@ A portfolio-grade industrial inspection project combining **classical computer v
 - Per-image anomaly maps (`.npy` + PNG), source-image overlays, and ground-truth mask exports.
 - Image-level AUROC and pixel-level AUROC / precision / recall / F1 when ground-truth masks are available.
 - Unified Streamlit dashboard for classical flange inspection and deep-model result exploration.
+- ONNX Runtime latency benchmark for exported models, including mean/median/p95 latency and estimated FPS.
+- Explicit execution-provider reporting (CPU/CUDA) and reproducible benchmark metadata.
 
 > The deep-learning pipeline is implemented as a reproducible experiment runner. A model is **not** claimed to be trained until you run it on a locally obtained dataset and retain the resulting metrics/checkpoint. No external benchmark scores are presented as this project's own results.
 
@@ -37,7 +39,7 @@ streamlit run app/dashboard.py
 Use a separate environment if you want to keep the classical CV installation lightweight. Install a PyTorch build suitable for your CPU/GPU first, then install the optional Anomalib integration:
 
 ```bash
-pip install -e ".[deep,dev,app]"
+pip install -e ".[deep,dev,app,onnx]"
 ```
 
 ### Dataset setup
@@ -85,6 +87,23 @@ PYTHONPATH=src python scripts/train_anomaly.py \
 
 EfficientAD is more compute-intensive than the PatchCore one-pass memory-bank setup. Start with PatchCore to validate the environment and data path. Training duration depends on hardware.
 
+
+### ONNX inference benchmark (v0.5)
+
+The project includes a generic ONNX Runtime benchmark. It does not automatically convert Anomalib checkpoints to ONNX: export the trained model using a compatible export path first, then benchmark the resulting `.onnx` file. The benchmark uses the first model input, converts BGR images to RGB float32 NCHW in [0, 1], and times `session.run` only (preprocessing is excluded). Confirm that this input contract matches the exported model before interpreting results.
+
+```bash
+PYTHONPATH=src python scripts/benchmark_onnx.py \
+  --model exports/model.onnx \
+  --images datasets/MVTecAD/metal_nut/test \
+  --provider auto \
+  --width 256 --height 256 \
+  --warmup 10 --repeats 20 \
+  --output results/anomaly/onnx_latency.json
+```
+
+For a fair performance report, record the CPU/GPU model, driver, ONNX Runtime version, provider, input resolution, and thread configuration. The reported FPS is model-session throughput for a single image, not a complete camera-to-actuator industrial cycle time.
+
 ## Evaluation and interpretation
 
 Anomalib's test pipeline reports model metrics for the selected category. The experiment runner stores the returned metrics in a JSON report and exports per-image predictions under `predictions/`. When comparing methods, keep the same category, dataset version, image resolution, and evaluation split. Do not compare results from different categories as if they were a controlled model comparison.
@@ -112,16 +131,16 @@ scripts/
 └── train_anomaly.py
 ```
 
-## v0.4 outputs and limitations
+## v0.5 outputs and limitations
 
-- v0.4 exports per-image anomaly maps, optional overlays, and ground-truth masks. The dashboard can browse these outputs after a local training run.
+- v0.5 retains v0.4 exports of per-image anomaly maps, optional overlays, and ground-truth masks, and adds ONNX inference timing. The dashboard can browse these outputs after a local training run.
 - Image-level AUROC and pixel-level AUROC / precision / recall / F1 are calculated when the prediction batches include labels and masks. Pixel metrics require valid masks and matching map dimensions.
 - PatchCore and EfficientAD have not been pre-trained in this repository. Run both on the same category, split, and hardware before making a fair comparison.
 - The coursework flange images still need a larger, carefully labeled, part-specific dataset before a deep model can be validated for flange inspection.
-- The deep-learning environment was not installed in the build environment; integration tests cover the metric and artifact utilities, not a completed Anomalib training run.
+- The deep-learning and ONNX Runtime environments were not installed in the build environment; tests cover utility behavior with a fake inference session, not a completed model training or ONNX deployment run.
 - Production deployment additionally requires camera/lighting calibration, representative data, acceptance thresholds, latency testing, and monitoring.
 
-## v0.4 workflow
+## v0.5 workflow
 
 After training, inspect `results/anomaly/predictions/predictions.csv`, `anomaly_maps/`, `overlays/`, `ground_truth_masks/`, and `artifact_summary.json`. Launch the unified UI with `streamlit run app/dashboard.py` and point it at the prediction folder. Compare local model reports (same category only) with `python scripts/compare_runs.py results/anomaly/metal_nut_patchcore_metrics.json results/anomaly/metal_nut_efficientad_metrics.json`.
 
