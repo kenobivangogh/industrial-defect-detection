@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+.DS_Store
+.env
+runs/
+outputs/*
+!outputs/.gitkeep
+data/raw/*
+!data/raw/README.md
+models/*
+!models/README.md
