@@ -37,3 +37,43 @@ def test_overlay_returns_same_shape():
 def test_overlay_rejects_bad_alpha():
     with pytest.raises(ValueError):
         overlay_anomaly_map(np.zeros((4, 4, 3), dtype=np.uint8), np.zeros((4, 4)), 1.5)
+
+
+def test_binary_auroc_perfect_and_ties():
+    from defect_detection.anomaly.metrics import binary_auroc
+    assert binary_auroc(np.array([0.1, 0.9]), np.array([0, 1])) == 1.0
+    assert binary_auroc(np.array([0.5, 0.5]), np.array([0, 1])) == 0.5
+    assert binary_auroc(np.array([0.1, 0.2]), np.array([1, 1])) is None
+
+
+def test_binary_metrics_counts():
+    from defect_detection.anomaly.metrics import binary_metrics
+    result = binary_metrics(np.array([0.1, 0.8, 0.9]), np.array([0, 1, 0]), 0.5)
+    assert result["precision"] == 0.5
+    assert result["recall"] == 1.0
+    assert result["f1"] == 2 / 3
+
+
+def test_image_and_pixel_metrics():
+    from defect_detection.anomaly.metrics import evaluate_image_and_pixel
+    result = evaluate_image_and_pixel(
+        [0.1, 0.9], [False, True],
+        [np.array([[0.0, 0.1], [0.2, 0.9]]), np.array([[0.0, 0.8], [0.9, 1.0]])],
+        [np.zeros((2, 2)), np.array([[0, 1], [1, 1]])],
+    )
+    assert result["image_auroc"] == 1.0
+    assert result["pixel_metrics"]["auroc"] is not None
+
+
+def test_prediction_artifact_export(tmp_path: Path):
+    from defect_detection.anomaly.artifacts import export_prediction_batches
+    batch = {
+        "anomaly_map": np.array([[[0.0, 0.2], [0.8, 1.0]]], dtype=np.float32),
+        "pred_score": np.array([0.9]), "gt_label": np.array([1]),
+        "gt_mask": np.array([[[0, 0], [1, 1]]]), "image_path": np.array(["missing.png"]),
+    }
+    result = export_prediction_batches([batch], tmp_path / "out")
+    assert result["prediction_count"] == 1
+    assert (tmp_path / "out" / "predictions.csv").is_file()
+    assert (tmp_path / "out" / "anomaly_maps" / "00000.npy").is_file()
+    assert (tmp_path / "out" / "ground_truth_masks" / "00000.png").is_file()

@@ -2,7 +2,7 @@
 
 A portfolio-grade industrial inspection project combining **classical computer vision** with an optional **deep-learning anomaly-detection pipeline**. The project preserves the original flange and bolt/nut coursework while adding reproducible PatchCore and EfficientAD experiments through Anomalib.
 
-## v0.3 capabilities
+## v0.4 capabilities
 
 ### Classical inspection (retained)
 - Flange hole counting with configurable Hough Circle Transform parameters.
@@ -14,7 +14,9 @@ A portfolio-grade industrial inspection project combining **classical computer v
 - PatchCore training and test evaluation.
 - EfficientAD training and test evaluation.
 - Export of local evaluation metrics to JSON.
-- Reusable anomaly-map normalization and heatmap overlay utilities.
+- Per-image anomaly maps (`.npy` + PNG), source-image overlays, and ground-truth mask exports.
+- Image-level AUROC and pixel-level AUROC / precision / recall / F1 when ground-truth masks are available.
+- Unified Streamlit dashboard for classical flange inspection and deep-model result exploration.
 
 > The deep-learning pipeline is implemented as a reproducible experiment runner. A model is **not** claimed to be trained until you run it on a locally obtained dataset and retain the resulting metrics/checkpoint. No external benchmark scores are presented as this project's own results.
 
@@ -35,7 +37,7 @@ streamlit run app/dashboard.py
 Use a separate environment if you want to keep the classical CV installation lightweight. Install a PyTorch build suitable for your CPU/GPU first, then install the optional Anomalib integration:
 
 ```bash
-pip install -e ".[deep,dev]"
+pip install -e ".[deep,dev,app]"
 ```
 
 ### Dataset setup
@@ -85,7 +87,7 @@ EfficientAD is more compute-intensive than the PatchCore one-pass memory-bank se
 
 ## Evaluation and interpretation
 
-Anomalib's test pipeline reports model metrics for the selected category. The experiment runner stores the returned metrics in a JSON report. When comparing methods, keep the same category, dataset version, image resolution, and evaluation split. Do not compare results from different categories as if they were a controlled model comparison.
+Anomalib's test pipeline reports model metrics for the selected category. The experiment runner stores the returned metrics in a JSON report and exports per-image predictions under `predictions/`. When comparing methods, keep the same category, dataset version, image resolution, and evaluation split. Do not compare results from different categories as if they were a controlled model comparison.
 
 The included `overlay_anomaly_map` helper can blend a predicted anomaly map with an input BGR image for qualitative inspection. A heatmap is a localization aid, not proof that every highlighted pixel is defective.
 
@@ -110,13 +112,18 @@ scripts/
 └── train_anomaly.py
 ```
 
-## Known limitations / next steps
+## v0.4 outputs and limitations
 
-- v0.3 provides the training/evaluation integration, not a pre-trained model artifact.
-- PatchCore and EfficientAD should be benchmarked on the user's hardware and a locally licensed dataset.
-- The coursework flange images need a larger, carefully labeled, part-specific dataset before a deep model can be validated for flange inspection.
-- Next: persist per-image prediction maps, add image-level and pixel-level metric comparison, and build a unified UI for classical and deep models.
+- v0.4 exports per-image anomaly maps, optional overlays, and ground-truth masks. The dashboard can browse these outputs after a local training run.
+- Image-level AUROC and pixel-level AUROC / precision / recall / F1 are calculated when the prediction batches include labels and masks. Pixel metrics require valid masks and matching map dimensions.
+- PatchCore and EfficientAD have not been pre-trained in this repository. Run both on the same category, split, and hardware before making a fair comparison.
+- The coursework flange images still need a larger, carefully labeled, part-specific dataset before a deep model can be validated for flange inspection.
+- The deep-learning environment was not installed in the build environment; integration tests cover the metric and artifact utilities, not a completed Anomalib training run.
 - Production deployment additionally requires camera/lighting calibration, representative data, acceptance thresholds, latency testing, and monitoring.
+
+## v0.4 workflow
+
+After training, inspect `results/anomaly/predictions/predictions.csv`, `anomaly_maps/`, `overlays/`, `ground_truth_masks/`, and `artifact_summary.json`. Launch the unified UI with `streamlit run app/dashboard.py` and point it at the prediction folder. Compare local model reports (same category only) with `python scripts/compare_runs.py results/anomaly/metal_nut_patchcore_metrics.json results/anomaly/metal_nut_efficientad_metrics.json`.
 
 ## Lineage
 
