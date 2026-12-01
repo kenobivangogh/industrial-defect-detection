@@ -206,3 +206,14 @@ PYTHONPATH=src python scripts/train_anomaly.py \
 Each run writes `*_dataset_audit.json`, `run_manifest.json`, model metrics, discovered Lightning checkpoints, and exported prediction artifacts. The manifest records configuration and explicit `running`, `completed`, `validated`, or `failed` state; a failed/incomplete run is not represented as a successful experiment. `--skip-hashes` is available only when a faster preliminary audit is needed; it does not skip image/mask validation. For Anomalib 2.7, the runner follows the documented `MVTecAD` + `Engine.fit/test/predict` API. See the [Anomalib 2.7 Engine reference](https://anomalib.readthedocs.io/en/lib-v2.7.0/markdown/guides/reference/engine/index.html), [PatchCore reference](https://anomalib.readthedocs.io/en/lib-v2.7.0/markdown/guides/reference/models/image/patchcore.html), and [EfficientAD reference](https://anomalib.readthedocs.io/en/lib-v2.7.0/markdown/guides/reference/models/image/efficient_ad.html).
 
 **Validation boundary:** the v0.7 training workflow is covered by local tests using a tiny generated fixture. No MVTec category was available in the build environment, so no real PatchCore/EfficientAD training, benchmark score, or deployment claim is made here.
+
+## v0.8 — demo-ready inspection and reporting
+
+The Streamlit application now has three focused areas: uploaded-image classical flange inspection, a viewer for anomaly predictions exported by a completed Anomalib run, and an explicit limitations page. The result viewer displays image-level AUROC and pixel F1 when those metrics exist in the local artifact summary, and compares the original image, anomaly heatmap, overlay, and ground-truth mask when available. JSON and CSV reports are built-in; PDF export is enabled by the `app` extra (`reportlab`).
+
+```bash
+pip install -e ".[dev,app]"
+streamlit run app/dashboard.py
+```
+
+For deep results, first run the v0.7 training command and then set the dashboard artifact directory to the generated `results/anomaly/<run>/predictions` folder. The uploaded-image workflow currently runs the classical flange detector; it does not pretend to run PatchCore/EfficientAD on arbitrary uploads without a compatible trained checkpoint and inference adapter. Reports preserve missing metrics as unavailable rather than filling them with invented values.
